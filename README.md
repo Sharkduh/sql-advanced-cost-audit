@@ -1,55 +1,74 @@
-🚀 SQL Advanced: Cost Leakage & Audit Pipeline
+# SQL Advanced Cost Audit — Auditoria de Custos em PostgreSQL
 
-Este projeto implementa uma pipeline de Engenharia de Dados e Auditoria Financeira utilizando PostgreSQL no Debian 12. O objetivo é identificar ineficiências de custo, pagamentos duplicados e descumprimento de contratos em uma operação de suprimentos/PCP.
+Projeto de portfólio em SQL e análise de dados que demonstra regras de auditoria de compras em PostgreSQL: identificação de valores acima de um teto de referência e detecção de possíveis cobranças duplicadas.
 
-📌 Problemas Reais Resolvidos
+> **Dados de exemplo:** o script inclui uma pequena massa de teste inserida em `bronze.compras`. Os valores e fornecedores são fictícios e servem para demonstrar as consultas.
 
-Maverick Spending: Compras realizadas acima do preço teto negociado em contrato.
+## Problema
 
-Duplicate Invoicing: Falhas sistêmicas que geram cobranças duplicadas para o mesmo serviço/produto.
+Em processos de compras e suprimentos, pagamentos acima do preço acordado e registros duplicados podem passar despercebidos quando a revisão é manual. Uma camada SQL de auditoria ajuda a sinalizar exceções para análise posterior.
 
-Data Cleaning: Padronização de nomes de fornecedores e saneamento de strings para garantir a integridade da análise.
+## Solução
 
-🏗️ Arquitetura de Dados (Medallion)
+O arquivo `projeto_auditoria.sql` implementa:
 
-O projeto segue o padrão de camadas para garantir a governança:
+1. **Schemas Bronze e Gold** para separar dados brutos e objetos analíticos.
+2. **Tabela `bronze.compras`** com fornecedor, produto, quantidade, valor unitário, data e centro de custo.
+3. **View `gold.v_analise_vazamento_custo`**, que lista compras com valor unitário acima de R$ 500,00 e calcula a diferença por unidade em relação a esse teto.
+4. **Procedure `gold.sp_detectar_duplicados()`**, que agrupa registros por fornecedor, produto, data e valor unitário para sinalizar possíveis duplicidades.
+5. **Consulta de resumo**, que agrega quantidade × valor unitário dos itens sinalizados por fornecedor e produto.
 
-Bronze (Staging): Ingestão de dados brutos (bronze.compras).
+## Tecnologias e técnicas
 
-Gold (Analytics): Camada refinada com visões de auditoria (gold.v_analise_vazamento_custos) e dados processados (gold.faturas_processadas).
+- PostgreSQL
+- SQL
+- Views analíticas
+- Stored procedure em PL/pgSQL
+- `GROUP BY` e `HAVING` para detecção de duplicidades
+- Organização em schemas Bronze e Gold
 
-Quarentena: Isolamento de registros críticos para revisão humana, evitando prejuízo financeiro automático.
+## Estrutura do repositório
 
-🛠️ Tecnologias e Técnicas Utilizadas
+```text
+sql-advanced-cost-audit/
+├── projeto_auditoria.sql  # schemas, tabela, view, procedure, massa de teste e consulta
+└── README.md
+```
 
-PostgreSQL 15 (Rodando em ambiente Debian GNU/Linux 12).
+## Como executar
 
-Window Functions: Uso de COUNT(*) OVER(PARTITION BY...) para detecção de duplicidade sem a necessidade de múltiplos JOINS.
+Pré-requisito: PostgreSQL instalado e um banco de dados disponível para teste.
 
-Common Table Expressions (CTEs): Para maior legibilidade e organização da lógica de limpeza.
+```bash
+git clone https://github.com/Sharkduh/sql-advanced-cost-audit.git
+cd sql-advanced-cost-audit
+psql -d nome_do_banco -f projeto_auditoria.sql
+```
 
-Stored Procedures: Automação do processo de ETL e movimentação de dados entre camadas.
+Depois da carga de exemplo, consulte a view e execute a procedure:
 
-Índices BRIN: Otimização de performance para grandes volumes de dados de data, mantendo baixo consumo de memória no sistema.
+```sql
+SELECT *
+FROM gold.v_analise_vazamento_custo;
 
-📊 Resultados Obtidos (Impacto de Negócio)
+CALL gold.sp_detectar_duplicados();
+```
 
-Através da query de Resumo Executivo, o sistema é capaz de reportar:
+> Atenção: o script executa `DROP TABLE IF EXISTS bronze.compras` antes de recriar a tabela. Use um banco de testes ou ajuste o script antes de aplicá-lo em um ambiente com dados que precisam ser preservados.
 
-Volume Financeiro Protegido: Total de reais que deixaram de ser pagos indevidamente.
+## Limites do projeto
 
-Ticket Médio de Erro: Identificação da gravidade das falhas por categoria.
+- O teto de R$ 500,00 é uma regra fixa de demonstração, não uma tabela real de contratos.
+- A procedure sinaliza possíveis duplicidades; ela não exclui registros nem bloqueia pagamentos.
+- O projeto não comprova economia financeira ou impacto em uma operação real.
 
-Ranking de Risco de Fornecedores: Visibilidade sobre quais parceiros comerciais possuem maior índice de divergência.
+## Aprendizados
 
-🚀 Como Executar
+- Modelagem simples em camadas Bronze e Gold dentro do PostgreSQL.
+- Criação de view para transformar uma regra de negócio em consulta reutilizável.
+- Uso de agregações para detectar registros repetidos.
+- Encapsulamento de uma verificação recorrente em stored procedure.
 
-Certifique-se de ter o PostgreSQL instalado no seu Debian.
+## Autor
 
-Execute o script de criação de schemas e tabelas.
-
-Popule a camada bronze com os dados de transações.
-
-Chame a automação:
-
-CALL gold.pr_processar_auditoria();
+Eduardo dos Santos Miranda — [LinkedIn](https://www.linkedin.com/in/eduardodossantosmiranda/) · [GitHub](https://github.com/Sharkduh)
